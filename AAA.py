@@ -218,3 +218,159 @@ def administrative_clearance(authorization):
                 else:
                     print('Returning back to administrative management site...')
                     administrative_clearance(authorization)
+
+
+
+def existence():
+    if not exists('products.txt'):
+        with open('products.txt', 'w') as convert:
+            convert.write(dumps(products))
+            convert.close()
+
+    if not exists('members.txt'):
+        with open('members.txt', 'w') as members:
+            members.write('{}')
+            members.close()
+
+    if not exists('log.txt'):
+        with open('log.txt', 'w') as log:
+            log.write(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")} The log has been created.]')
+            log.close()
+
+
+def main_menu():
+    existence()
+    tprint('AAA     MART', 'big')
+    loop()
+
+
+def loop():
+    while True:
+        menu = inputMenu(main, numbered=True, prompt='Select an option: \n')
+        if menu == main[0]:
+            buy_groceries()
+        elif menu == main[1]:
+            view_cart()
+        elif menu == main[2]:
+            make_payment()
+        else:
+            administrative_management()
+
+        leave = inputYesNo(prompt='You have reached the end, would you like to exit?')
+        if leave.startswith('y'):
+            print('Thank you for shopping with us!')
+            break
+
+
+def buy_groceries():
+    with open('products.txt') as products_file:
+        unloaded_products = load(products_file)
+        products_file.close()
+
+    while True:
+        category_selection = 0
+        if stack()[1].function == 'loop':
+            category_selection = inputMenu(categories + back[0], numbered=True, prompt='Select one of the categories: \n')
+
+        elif stack()[1].function == 'view_cart':
+            category_selection = inputMenu(categories + back[1], numbered=True, prompt='Select one of the categories: \n')
+
+        if category_selection == back[0][0]:
+            loop()
+
+        elif category_selection == back[1][0]:
+            view_cart()
+
+        while True:
+            sorting_selection = inputInt(prompt=f'Select a viewing order of grocery list: \n1. Alphabetical\n2. Ascending\n3. {back[1][0]}\n', min=1, max=3)
+            if sorting_selection == 3:
+                break
+
+            sort = sorted(unloaded_products[category_selection], key=lambda alphabetical: alphabetical[sorting_selection - 1])
+            ids = [id + 1 for id in range(len(sort))]
+            print(tabulate(sort, showindex=ids, headers=table, tablefmt="psql", floatfmt=".2f"))
+
+            while True:
+                item = inputInt(prompt=f'{back[2][0]}\nSelect a product to add to cart: ', min=0, max=len(sort)) - 1
+                if item == -1:
+                    break
+
+                while True:
+                    quantity = inputInt(prompt=f'{back[2][0]}\nSelect a quantity for {sort[item][0]}: ', min=0)
+                    if quantity == 0:
+                        break
+
+                    product = sort[item][0]
+                    price = round((float(sort[item][1]) * quantity), 2)
+
+                    print(f'{quantity} {product} has been added to cart!')
+
+                    if product in cart[info[1]]:
+
+                        position = cart[info[1]].index(product)
+                        cart[info[2]][position] = cart[info[2]][position] + quantity
+                        cart[info[3]][position] = round(cart[info[3]][position] + price, 2)
+
+                    else:
+                        cart[info[0]].append(category_selection)
+                        cart[info[1]].append(product)
+                        cart[info[2]].append(quantity)
+                        cart[info[3]].append(price)
+
+                    view_cart()
+
+
+def view_cart():
+    ids = [id + 1 for id in range(len(cart[info[0]]))]
+    print(tabulate(cart, headers=cart.keys(), showindex=ids, tablefmt="psql", floatfmt=".2f"))
+
+    if not cart[info[2]]:
+        if stack()[1].function == 'loop':
+            print('There is nothing in cart!\nReturning back to last save point...\n')
+            loop()
+        elif stack()[1].function == 'view_cart':
+            print('There is nothing in cart!\n')
+            pass
+
+    option = inputMenu(options+back[0], numbered=True)
+
+    if option == options[0]:
+        buy_groceries()
+
+    elif option == options[1]:
+        while True:
+            values = list(cart.values())[0]
+            remove = inputInt(prompt=f'{back[2][0]}\nSelect a product that you wish to remove: ', max=len(values), min=0) - 1
+            if remove == -1:
+                view_cart()
+
+            while True:
+                if cart[info[2]][remove] > 1:
+                    amount = inputInt(prompt=f'{back[2][0]}\nSelect a quantity to remove for {cart[info[1]][remove]}: ', max=cart[info[2]][remove], min=0)
+                    if amount == 0:
+                        break
+
+                    if (cart[info[2]][remove] - amount) == 0:
+                        print(f'{amount} {cart[info[1]][remove]} has been removed from cart!\n')
+                        for number in range(4):
+                            cart[info[number]].pop(remove)
+
+                    else:
+                        cart[info[3]][remove] = round(cart[info[3]][remove] - (amount * (cart[info[3]][remove] /
+                                                                                             cart[info[2]][remove])), 2)
+                        cart[info[2]][remove] -= amount
+                        print(f'{amount} {cart[info[1]][remove]} has been removed from cart!\n')
+
+
+                else:
+                    print(f'1 {cart[info[1]][remove]} has been removed from cart!\n')
+                    for number in range(4):
+                        cart[info[number]].pop(remove)
+
+                view_cart()
+
+    elif option == options[2]:
+        make_payment()
+
+    elif option == back[0][0]:
+        loop()
